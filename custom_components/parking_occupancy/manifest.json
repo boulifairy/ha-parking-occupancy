@@ -1,0 +1,14 @@
+{
+  "domain": "parking_occupancy",
+  "name": "车位检测",
+  "version": "1.0.0",
+  "documentation": "https://github.com/your-name/ha-parking-occupancy",
+  "issue_tracker": "https://github.com/your-name/ha-parking-occupancy/issues",
+  "codeowners": [],
+  "config_flow": true,
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "dependencies": ["camera"],
+  "after_dependencies": ["onvif"],
+  "requirements": ["pillow>=10.0.0"]
+}

@@ -1,0 +1,90 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "车位检测",
+        "description": "选一个摄像头和它的报警实体。保存后可以在「选项」里调整参数、采集底图。\n\n**检测原理**：定期抓一张画面，和「车位空着」「车位有车」两张底图比对，谁更像就判谁。\n\n**首次使用后要做**：进「选项」→ 采集空位底图 / 采集有车底图，各采一次。",
+        "data": {
+          "name": "名称",
+          "camera_entity": "摄像头",
+          "trigger_entity": "报警触发实体（可选）"
+        },
+        "data_description": {
+          "name": "设备在 HA 里显示的名字，例如「车库车位」。",
+          "camera_entity": "用来抓图的摄像头，必须是 HA 里已有的 camera 实体。",
+          "trigger_entity": "有动静就提醒系统多看几眼。建议选摄像头的越界侦测或移动侦测实体。留空则只靠定时采样。"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "这个摄像头已经添加过了"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "车位检测 · 设置",
+        "menu_options": {
+          "params": "采样参数",
+          "crop": "裁剪区域",
+          "capture_empty": "采集空位底图",
+          "capture_occupied": "采集有车底图",
+          "clear": "清空底图"
+        }
+      },
+      "params": {
+        "title": "采样参数",
+        "description": "改完保存立即生效（集成会自动重载）。\n\n**心跳间隔**：平时多久抓一张。主要用来兜底纠错和维持「可用」状态。\n\n**连抓时长**：报警后连续采样多长时间。车倒进车位通常几十秒，60 秒够用。\n\n**连抓间隔**：连抓期间每多少秒一张。越小越灵敏，也越费流量。\n\n**防抖帧数**：连续多少帧结论一致才真正改状态。调大可避免倒车途中状态乱跳。\n\n**判定阈值**：两张底图得分差小于这个值就认为「分不清」，保持原状态。",
+        "data": {
+          "heartbeat_seconds": "心跳间隔（秒）",
+          "burst_seconds": "连抓时长（秒）",
+          "burst_interval": "连抓间隔（秒）",
+          "stable_frames": "防抖帧数",
+          "margin": "判定阈值"
+        }
+      },
+      "crop": {
+        "title": "裁剪区域",
+        "description": "四个数字都是画面比例（0 = 最左/最上，1 = 最右/最下）。\n\n只比对这块区域，裁掉的部分不参与判定——用来避开通道上其他车、灯光反射。\n\n**注意**：存的是原始底图，裁剪在比对时才做，所以改这里**不需要重新采集底图**。",
+        "data": {
+          "crop_left": "左边界",
+          "crop_top": "上边界",
+          "crop_right": "右边界",
+          "crop_bottom": "下边界"
+        }
+      },
+      "capture_done": {
+        "title": "采集结果",
+        "description": "{result}"
+      },
+      "clear": {
+        "title": "清空底图",
+        "description": "会删除两张底图。删除后无法判定，需要重新采集。",
+        "data": {
+          "confirm": "确认清空"
+        }
+      }
+    },
+    "error": {
+      "unknown": "采集失败，请查看日志"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "occupancy": {
+        "name": "占用"
+      }
+    },
+    "button": {
+      "capture_empty": {
+        "name": "采集空位底图"
+      },
+      "capture_occupied": {
+        "name": "采集有车底图"
+      },
+      "sample_now": {
+        "name": "立即采样"
+      }
+    }
+  }
+}

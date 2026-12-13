@@ -1,0 +1,90 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Parking occupancy",
+        "description": "Pick a camera and its alarm entity. After saving, open Options to tune parameters and capture baselines.\n\n**How it works**: a snapshot is compared against two baselines (empty spot / car parked); whichever it resembles more wins.\n\n**First steps after setup**: Options -> Capture empty baseline and Capture occupied baseline, once each.",
+        "data": {
+          "name": "Name",
+          "camera_entity": "Camera",
+          "trigger_entity": "Alarm trigger entity (optional)"
+        },
+        "data_description": {
+          "name": "Device name shown in Home Assistant.",
+          "camera_entity": "Camera entity used for snapshots.",
+          "trigger_entity": "Notifies the integration that something moved. Line-crossing or motion sensor recommended. Leave empty to rely on polling only."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This camera is already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Parking occupancy - settings",
+        "menu_options": {
+          "params": "Sampling parameters",
+          "crop": "Crop region",
+          "capture_empty": "Capture empty baseline",
+          "capture_occupied": "Capture occupied baseline",
+          "clear": "Clear baselines"
+        }
+      },
+      "params": {
+        "title": "Sampling parameters",
+        "description": "Changes take effect immediately (the integration reloads).\n\n**Heartbeat**: how often to sample normally. Used for self-correction and to keep the entity available.\n\n**Burst duration**: how long to sample continuously after an alarm.\n\n**Burst interval**: seconds between snapshots during a burst.\n\n**Stable frames**: consecutive agreeing frames required before the state changes.\n\n**Margin**: if the two scores differ by less than this, the state is kept unchanged.",
+        "data": {
+          "heartbeat_seconds": "Heartbeat (s)",
+          "burst_seconds": "Burst duration (s)",
+          "burst_interval": "Burst interval (s)",
+          "stable_frames": "Stable frames",
+          "margin": "Decision margin"
+        }
+      },
+      "crop": {
+        "title": "Crop region",
+        "description": "All four values are ratios of the image (0 = left/top, 1 = right/bottom).\n\nOnly this region is compared; the rest is ignored to avoid other cars and light reflections.\n\n**Note**: baselines are stored uncropped, cropping happens at compare time, so changing this does **not** require recapturing.",
+        "data": {
+          "crop_left": "Left",
+          "crop_top": "Top",
+          "crop_right": "Right",
+          "crop_bottom": "Bottom"
+        }
+      },
+      "capture_done": {
+        "title": "Result",
+        "description": "{result}"
+      },
+      "clear": {
+        "title": "Clear baselines",
+        "description": "Deletes both baselines. Detection stops until they are captured again.",
+        "data": {
+          "confirm": "Confirm"
+        }
+      }
+    },
+    "error": {
+      "unknown": "Capture failed, check the log"
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "occupancy": {
+        "name": "Occupancy"
+      }
+    },
+    "button": {
+      "capture_empty": {
+        "name": "Capture empty baseline"
+      },
+      "capture_occupied": {
+        "name": "Capture occupied baseline"
+      },
+      "sample_now": {
+        "name": "Sample now"
+      }
+    }
+  }
+}
