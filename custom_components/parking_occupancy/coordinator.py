@@ -455,8 +455,9 @@ class ParkingCoordinator:
         # 重新加载特征
         await self._load_baselines()
 
-        label = "空位" if kind == "empty" else "有车"
-        msg = f"已保存{label}底图（{width}×{height}）"
+        # 文案用实例自己的状态文字，车位就说「没车/有车」，门就说「关门/开门」
+        label = self.state_off_label if kind == "empty" else self.state_on_label
+        msg = f"已保存「{label}」底图（{width}×{height}）"
         if corr_other is not None:
             msg += f"，与另一张的相关系数 {corr_other:.3f}"
             if corr_other > 0.9:

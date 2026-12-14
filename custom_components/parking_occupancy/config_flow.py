@@ -359,11 +359,13 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
             await coordinator.async_sample()
             c = coordinator
             if c.occupied is None:
-                text = "采样完成：还分不清（去看 corr 属性）"
+                text = "采样完成：还分不清（去看实体属性里的 corr 数值）"
             else:
+                # 用实例自己的状态文字，避免门也显示「有车」
+                label = c.state_on_label if c.occupied else c.state_off_label
                 text = (
-                    f"采样完成：{'有车' if c.occupied else '没车'}"
-                    f"（有车 {c.corr_occupied:.3f} / 空位 {c.corr_empty:.3f}）"
+                    f"采样完成：{label}"
+                    f"（底图② {c.corr_occupied:.3f} / 底图① {c.corr_empty:.3f}）"
                 )
             return self.async_show_form(
                 step_id="result",
