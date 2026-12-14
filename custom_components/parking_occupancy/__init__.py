@@ -68,8 +68,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # 让各平台去创建实体
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
-    # 选项改了（比如改了心跳间隔）要把定时器重建，所以监听一下
-    entry.async_on_unload(entry.add_update_listener(_async_update_options))
+    # 注意：这里**不要**注册 add_update_listener。
+    # 选项流程用的是 OptionsFlowWithReload，保存后它自己会重载条目；
+    # 再挂一个监听器，HA 会直接抛
+    #   ValueError: Config entry update listeners should not be used with OptionsFlowWithReload
 
     return True
 
@@ -85,8 +87,3 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await coordinator.async_shutdown()
 
     return unload_ok
-
-
-async def _async_update_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """选项变化后重载，让新参数立即生效。"""
-    await hass.config_entries.async_reload(entry.entry_id)
