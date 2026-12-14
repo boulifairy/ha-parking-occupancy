@@ -26,6 +26,27 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS: list[Platform] = [Platform.SENSOR]
 
 
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """
+    配置条目版本升级。
+
+    v1 → v2 的变化：
+        实体平台从 binary_sensor 改为 sensor；采集按钮移除。
+        配置项结构没变（data 还是 name/camera/trigger，options 还是那六个参数），
+        所以这里只把版本号抬上去即可。
+
+    没有这个函数，HA 会报
+        "Migration handler not found for entry ..."
+    并让条目卡在 migration_error 状态 —— 集成不会加载，实体全部消失。
+    """
+    if entry.version == 1:
+        _LOGGER.info("把配置条目从 v1 迁移到 v2（仅版本号变更）")
+        hass.config_entries.async_update_entry(entry, version=2)
+        return True
+
+    return False
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """配置条目加载时调用（首次添加、HA 启动、重载都会走这里）。"""
     hass.data.setdefault(DOMAIN, {})
