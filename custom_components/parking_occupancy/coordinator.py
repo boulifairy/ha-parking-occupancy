@@ -23,6 +23,14 @@ from typing import Optional
 
 from homeassistant.components.camera import async_get_image
 from homeassistant.core import HomeAssistant, callback
+
+# HA 2025.x 起，文件选择器返回的是一个 UUID，文件本身由 file_upload 组件
+# 放在临时目录里。必须用它提供的上下文管理器才能拿到真实路径。
+# 老版本没有这个模块，所以做一层兜底。
+try:
+    from homeassistant.components.file_upload import process_uploaded_file
+except ImportError:  # pragma: no cover
+    process_uploaded_file = None
 from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_time_interval,
@@ -487,38 +495,41 @@ class ParkingCoordinator:
             return f"未知类型 {kind}"
 
         if not src_path:
-            return "没有收到文件路径"
+            return "没有收到文件"
 
-        # HA 的文件选择器返回的通常是「相对 config 目录」的路径（比如 abc.jpg），
-        # 也可能给绝对路径。这里统一解析成真实存在的文件。
-        candidates = []
-        if os.path.isabs(src_path):
-            candidates.append(src_path)
-        else:
-            candidates.append(self.hass.config.path(src_path))          # /config/<相对路径>
-            candidates.append(os.path.join(self.data_dir, src_path))   # 底图目录下
+        # ---- 把文件选择器给的 UUID 换成真实文件内容 ----
+        # 文件选择器的值是 UUID（不是路径）。真实文件由 file_upload 组件托管，
+        # 用 process_uploaded_file 上下文管理器取，取完它就删掉临时目录。
+        raw = None
+        if process_uploaded_file is not None:
+            def _read_uploaded() -> bytes:
+                with process_uploaded_file(self.hass, src_path) as path:
+                    return path.read_bytes()
 
-        resolved = next((c for c in candidates if os.path.exists(c)), None)
+            try:
+                raw = await self.hass.async_add_executor_job(_read_uploaded)
+            except Exception as err:
+                # 不是 UUID 或者已经过期，退回"当成文件路径"的老办法试试
+                _LOGGER.warning("按上传 ID 读取失败（%s），尝试当作路径处理", err)
 
-        # 还找不到就按文件名在整个 config 目录里找一下（上传后的落点不固定）
-        if resolved is None:
-            base = os.path.basename(src_path)
-            for root, _dirs, files in os.walk(self.hass.config.path()):
-                if base in files:
-                    resolved = os.path.join(root, base)
-                    break
-
-        if resolved is None:
-            return f"文件不存在：{src_path}（找过 {', '.join(candidates)}）"
-        src_path = resolved
+        if raw is None:
+            # 兼容：有些改版/旧版 HA 可能直接给路径
+            candidates = []
+            if os.path.isabs(src_path):
+                candidates.append(src_path)
+            else:
+                candidates.append(self.hass.config.path(src_path))
+                candidates.append(os.path.join(self.data_dir, src_path))
+            resolved = next((c for c in candidates if os.path.exists(c)), None)
+            if resolved is None:
+                return f"找不到上传的文件：{src_path}（上传可能已过期，请重新选一次）"
+            try:
+                with open(resolved, "rb") as f:
+                    raw = f.read()
+            except OSError as err:
+                return f"读取文件失败：{err}"
 
         # ---- 校验：读得出来、尺寸够、不是废图 ----
-        try:
-            with open(src_path, "rb") as f:
-                raw = f.read()
-        except OSError as err:
-            return f"读取文件失败：{err}"
-
         try:
             img = Image.open(io.BytesIO(raw))
             width, height = img.size
