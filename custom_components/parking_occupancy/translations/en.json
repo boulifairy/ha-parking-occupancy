@@ -69,16 +69,16 @@
       },
       "capture_empty": {
         "title": "Capture baseline 1",
-        "description": "**This overwrites the existing baseline 1. Make sure the current state is 'no car / door closed'.**\n\nTick the confirmation box to actually run it.",
+        "description": "**This overwrites baseline 1. Make sure the current state is '{label}'.**\n\nTick the confirmation box to actually run it.",
         "data": {
-          "confirm": "The current state is 'no car / closed'"
+          "confirm": "The current state matches"
         }
       },
       "capture_occupied": {
         "title": "Capture baseline 2",
-        "description": "**This overwrites the existing baseline 2. Make sure the current state is 'car parked / door open'.**\n\nTick the confirmation box to actually run it.",
+        "description": "**This overwrites baseline 2. Make sure the current state is '{label}'.**\n\nTick the confirmation box to actually run it.",
         "data": {
-          "confirm": "The current state is 'car parked / open'"
+          "confirm": "The current state matches"
         }
       },
       "sample_now": {

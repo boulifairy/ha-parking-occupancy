@@ -182,20 +182,54 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
     # ---------------- 菜单 ----------------
 
     async def async_step_init(self, user_input=None):
-        return self.async_show_menu(
-            step_id="init",
-            menu_options=[
-                "params",
-                "labels",
-                "crop",
-                "trigger",
-                "capture_empty",
-                "capture_occupied",
-                "upload_empty",
-                "upload_occupied",
-                "sample_now",
-                "clear",
-            ],
+        """
+        选项菜单。
+
+        菜单文字是**按实例动态拼的**：
+            车位检测 → 采集「没车」底图 / 采集「有车」底图
+            车库北门 → 采集「关门」底图 / 采集「开门」底图
+
+        因为 HA 的静态翻译里没法塞"每个实例不同的变量"，
+        所以这里直接把菜单写成 {step_id: 显示文字} 的字典。
+        """
+        on_label, off_label = self._labels()
+        zh = (self.hass.config.language or "en").lower().startswith("zh")
+
+        if zh:
+            menu = {
+                "params": "采样参数",
+                "labels": "状态文字",
+                "crop": "裁剪区域",
+                "trigger": "报警触发实体",
+                "capture_empty": f"采集「{off_label}」底图",
+                "capture_occupied": f"采集「{on_label}」底图",
+                "upload_empty": f"上传「{off_label}」底图",
+                "upload_occupied": f"上传「{on_label}」底图",
+                "sample_now": "立即采样一次",
+                "clear": "清空底图",
+            }
+        else:
+            menu = {
+                "params": "Sampling parameters",
+                "labels": "State labels",
+                "crop": "Crop region",
+                "trigger": "Alarm trigger entity",
+                "capture_empty": f"Capture '{off_label}' baseline",
+                "capture_occupied": f"Capture '{on_label}' baseline",
+                "upload_empty": f"Upload '{off_label}' baseline",
+                "upload_occupied": f"Upload '{on_label}' baseline",
+                "sample_now": "Sample once now",
+                "clear": "Clear baselines",
+            }
+
+        return self.async_show_menu(step_id="init", menu_options=menu)
+
+    def _labels(self) -> tuple[str, str]:
+        """取本实例的两个状态文字。"""
+        opts = self.config_entry.options
+        return (
+            opts.get(CONF_STATE_ON, DEFAULT_STATE_ON),
+            opts.get(CONF_STATE_OFF, DEFAULT_STATE_OFF),
         )
 
     # ---------------- 采样参数 ----------------
@@ -346,11 +380,14 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
                 description_placeholders={"result": result},
             )
 
+        on_label, off_label = self._labels()
+        label = off_label if kind == "empty" else on_label
         return self.async_show_form(
             step_id=step_id,
             data_schema=vol.Schema(
                 {vol.Required("confirm", default=False): selector.BooleanSelector()}
             ),
+            description_placeholders={"label": label},
         )
 
     # ---------------- 上传底图 ----------------
