@@ -390,7 +390,10 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
             data_schema=vol.Schema(
                 {
                     vol.Required("file"): selector.FileSelector(
-                        selector.FileSelectorConfig(accept=["image/jpeg", "image/png"])
+                        # accept 必须是逗号分隔的字符串（HA 的 FileSelectorConfig 就这么定义）
+                        selector.FileSelectorConfig(
+                            accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+                        )
                     ),
                 }
             ),
