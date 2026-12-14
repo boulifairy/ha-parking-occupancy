@@ -468,6 +468,76 @@ class ParkingCoordinator:
                 msg += "（正常范围 0.3~0.7）"
         return msg
 
+    async def async_import_baseline(self, kind: str, src_path: str) -> str:
+        """
+        用上传的图片作为底图（而不是现场抓图）。
+
+        为什么需要它：
+            有些状态很难"正好碰上"——比如车库的门不是自己控制的，
+            想等它开着的时候现场采集，可能等很久。
+            手上有历史照片的话，直接上传更快。
+
+        校验和现场采集一致：能解析、分辨率够、不是全黑全白。
+
+        参数：
+            kind      "empty"（底图①）或 "occupied"（底图②）
+            src_path  HA 文件选择器给过来的绝对路径
+        """
+        if kind not in ("empty", "occupied"):
+            return f"未知类型 {kind}"
+
+        if not src_path or not os.path.exists(src_path):
+            return f"文件不存在：{src_path}"
+
+        # ---- 校验：读得出来、尺寸够、不是废图 ----
+        try:
+            with open(src_path, "rb") as f:
+                raw = f.read()
+        except OSError as err:
+            return f"读取文件失败：{err}"
+
+        try:
+            img = Image.open(io.BytesIO(raw))
+            width, height = img.size
+            extrema = img.convert("L").getextrema()
+        except Exception as err:
+            return f"不是有效的图片：{err}"
+
+        if width < 640 or height < 480:
+            return f"分辨率太低（{width}×{height}），至少要 640×480"
+        if extrema[0] == extrema[1]:
+            return "图片全黑或全白，不能用"
+
+        # ---- 与另一张底图比一下，太像说明选错了文件 ----
+        other = "occupied" if kind == "empty" else "empty"
+        other_path = self.baseline_path(other)
+        corr_other = None
+        if os.path.exists(other_path):
+            def _cmp() -> float:
+                with open(other_path, "rb") as f:
+                    return correlation(to_feature(f.read(), self.crop),
+                                       to_feature(raw, self.crop))
+            corr_other = await self.hass.async_add_executor_job(_cmp)
+
+        # ---- 落盘 ----
+        os.makedirs(self.data_dir, exist_ok=True)
+        dest = self.baseline_path(kind)
+
+        def _write() -> None:
+            with open(dest, "wb") as f:
+                f.write(raw)
+
+        await self.hass.async_add_executor_job(_write)
+        await self._load_baselines()
+
+        label = self.state_off_label if kind == "empty" else self.state_on_label
+        msg = f"已用上传的图片设置「{label}」底图（{width}×{height}）"
+        if corr_other is not None:
+            msg += f"，与另一张相关系数 {corr_other:.3f}"
+            if corr_other > 0.9:
+                msg += "（⚠️ 太相似，可能选错文件了）"
+        return msg
+
     async def async_clear_baselines(self) -> str:
         """删掉两张底图，回到未配置状态。"""
         removed = []

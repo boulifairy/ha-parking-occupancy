@@ -34,7 +34,9 @@
           "capture_occupied": "Capture baseline 2 (occupied / open)",
           "sample_now": "Sample once now",
           "clear": "Clear baselines",
-          "labels": "State labels"
+          "labels": "State labels",
+          "upload_empty": "Upload baseline 1 (free / closed)",
+          "upload_occupied": "Upload baseline 2 (occupied / open)"
         }
       },
       "params": {
@@ -100,6 +102,20 @@
         "data": {
           "state_on_label": "When baseline 2 matches",
           "state_off_label": "When baseline 1 matches"
+        }
+      },
+      "upload_empty": {
+        "title": "Upload baseline 1",
+        "description": "Use an image file as the '{label}' baseline.\n\n**Useful when** the desired state rarely happens, e.g. a door you do not control.\n\nJPG / PNG. The image is validated (readable, big enough, not blank) before replacing the existing baseline.",
+        "data": {
+          "file": "Choose an image"
+        }
+      },
+      "upload_occupied": {
+        "title": "Upload baseline 2",
+        "description": "Use an image file as the '{label}' baseline.\n\n**Useful when** the desired state rarely happens.\n\nJPG / PNG. The image is validated (readable, big enough, not blank) before replacing the existing baseline.",
+        "data": {
+          "file": "Choose an image"
         }
       }
     },

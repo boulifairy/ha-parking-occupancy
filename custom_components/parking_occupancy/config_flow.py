@@ -191,6 +191,8 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
                 "trigger",
                 "capture_empty",
                 "capture_occupied",
+                "upload_empty",
+                "upload_occupied",
                 "sample_now",
                 "clear",
             ],
@@ -349,6 +351,50 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
             data_schema=vol.Schema(
                 {vol.Required("confirm", default=False): selector.BooleanSelector()}
             ),
+        )
+
+    # ---------------- 上传底图 ----------------
+    #
+    # 和"现场采集"的区别：
+    #   采集 = 现在抓一张，适合"此刻正好是想要的状态"
+    #   上传 = 用手机/电脑里的图片，适合"想要的状态不常出现"（比如别人控制的卷帘门）
+    #
+    # 文件通过 HA 的文件选择器上传，落到 HA 的 config 目录，再复制进本实例的底图目录。
+
+    async def async_step_upload_empty(self, user_input=None):
+        return await self._async_upload("empty", user_input)
+
+    async def async_step_upload_occupied(self, user_input=None):
+        return await self._async_upload("occupied", user_input)
+
+    async def _async_upload(self, kind: str, user_input):
+        step_id = f"upload_{kind}"
+
+        if user_input is not None:
+            coordinator = self.hass.data[DOMAIN][self.config_entry.entry_id]
+            src = user_input.get("file", "")
+            result = await coordinator.async_import_baseline(kind, src)
+            return self.async_show_form(
+                step_id="result",
+                data_schema=vol.Schema({}),
+                description_placeholders={"result": result},
+            )
+
+        label = (
+            self.config_entry.options.get(CONF_STATE_OFF, DEFAULT_STATE_OFF)
+            if kind == "empty"
+            else self.config_entry.options.get(CONF_STATE_ON, DEFAULT_STATE_ON)
+        )
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=vol.Schema(
+                {
+                    vol.Required("file"): selector.FileSelector(
+                        selector.FileSelectorConfig(accept=["image/jpeg", "image/png"])
+                    ),
+                }
+            ),
+            description_placeholders={"label": label},
         )
 
     # ---------------- 立即采样 ----------------

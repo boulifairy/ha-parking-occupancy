@@ -34,7 +34,9 @@
           "capture_occupied": "采集底图②（有车 / 开门）",
           "sample_now": "立即采样一次",
           "clear": "清空底图",
-          "labels": "状态文字"
+          "labels": "状态文字",
+          "upload_empty": "上传底图①（无车 / 关门）",
+          "upload_occupied": "上传底图②（有车 / 开门）"
         }
       },
       "params": {
@@ -100,6 +102,20 @@
         "data": {
           "state_on_label": "命中底图②时显示",
           "state_off_label": "命中底图①时显示"
+        }
+      },
+      "upload_empty": {
+        "title": "上传底图①",
+        "description": "用一张图片作为「{label}」状态的底图。\n\n**适合这种情况**：想要的状态不常出现，等不到现场采集。比如车库的门不受自己控制。\n\n支持 JPG / PNG。图片会先校验（能否解析、分辨率是否够、是否全黑全白），通过后覆盖原有底图。",
+        "data": {
+          "file": "选择图片"
+        }
+      },
+      "upload_occupied": {
+        "title": "上传底图②",
+        "description": "用一张图片作为「{label}」状态的底图。\n\n**适合这种情况**：想要的状态不常出现，等不到现场采集。\n\n支持 JPG / PNG。图片会先校验（能否解析、分辨率是否够、是否全黑全白），通过后覆盖原有底图。",
+        "data": {
+          "file": "选择图片"
         }
       }
     },
