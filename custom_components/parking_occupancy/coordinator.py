@@ -505,13 +505,19 @@ class ParkingCoordinator:
             self._notify()
             return
 
-        # 防抖：连续 N 帧同一结论才真正改状态
+        # 防抖：连续 N 帧同一结论才真正改状态。
+        #
+        # 例外：当前还没有任何状态时（刚装好、刚加集成），第一帧直接生效。
+        # 否则要等 stable_frames × 心跳（默认 3 × 10 分钟）才看到第一个结果，
+        # 体验很差。之后的变化仍走防抖，避免进出过程中乱跳。
         if self._candidates and self._candidates[-1] == verdict:
             self._candidates.append(verdict)
         else:
             self._candidates = [verdict]
 
-        if len(self._candidates) >= self.stable_frames and verdict != self.occupied:
+        need = 1 if self.occupied is None else self.stable_frames
+
+        if len(self._candidates) >= need and verdict != self.occupied:
             self._apply(verdict)
 
         self._notify()
