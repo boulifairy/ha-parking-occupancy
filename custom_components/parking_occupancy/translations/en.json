@@ -25,19 +25,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Parking occupancy - settings",
-        "menu_options": {
-          "params": "Sampling parameters",
-          "crop": "Crop region",
-          "trigger": "Alarm trigger entity",
-          "capture_empty": "Capture baseline 1 (free / closed)",
-          "capture_occupied": "Capture baseline 2 (occupied / open)",
-          "sample_now": "Sample once now",
-          "clear": "Clear baselines",
-          "labels": "State labels",
-          "upload_empty": "Upload baseline 1 (free / closed)",
-          "upload_occupied": "Upload baseline 2 (occupied / open)"
-        }
+        "title": "Parking occupancy - settings"
       },
       "params": {
         "title": "Sampling parameters",

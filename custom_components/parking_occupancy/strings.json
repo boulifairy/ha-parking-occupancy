@@ -25,19 +25,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "车位检测 · 设置",
-        "menu_options": {
-          "params": "采样参数",
-          "crop": "裁剪区域",
-          "trigger": "报警触发实体",
-          "capture_empty": "采集底图①（无车 / 关门）",
-          "capture_occupied": "采集底图②（有车 / 开门）",
-          "sample_now": "立即采样一次",
-          "clear": "清空底图",
-          "labels": "状态文字",
-          "upload_empty": "上传底图①（无车 / 关门）",
-          "upload_occupied": "上传底图②（有车 / 开门）"
-        }
+        "title": "车位检测 · 设置"
       },
       "params": {
         "title": "采样参数",
