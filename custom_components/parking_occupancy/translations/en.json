@@ -2,17 +2,15 @@
   "config": {
     "step": {
       "user": {
-        "title": "Parking occupancy",
-        "description": "Pick a camera and its alarm entity. After saving, open Options to tune parameters and capture baselines.\n\n**How it works**: a snapshot is compared against two baselines (empty spot / car parked); whichever it resembles more wins.\n\n**First steps after setup**: Options -> Capture empty baseline and Capture occupied baseline, once each.",
+        "title": "Add parking occupancy",
+        "description": "Pick a camera. Everything else can be adjusted later under Configure.\n\n**How it works**: a snapshot is compared against two baselines (empty spot / car parked); whichever it resembles more wins.\n\n**After choosing a camera**, the integration auto-detects an alarm entity from the same device (line crossing > intrusion > motion). If none is found, sampling runs on the heartbeat only.\n\n**Next step**: open Configure -> Capture empty baseline and Capture occupied baseline once each.",
         "data": {
           "name": "Name",
-          "camera_entity": "Camera",
-          "trigger_entity": "Alarm trigger entity (optional)"
+          "camera_entity": "Camera"
         },
         "data_description": {
           "name": "Device name shown in Home Assistant.",
-          "camera_entity": "Camera entity used for snapshots.",
-          "trigger_entity": "Notifies the integration that something moved. Line-crossing or motion sensor recommended. Leave empty to rely on polling only."
+          "camera_entity": "Camera entity used for snapshots."
         }
       }
     },
@@ -27,14 +25,16 @@
         "menu_options": {
           "params": "Sampling parameters",
           "crop": "Crop region",
+          "trigger": "Alarm trigger entity",
           "capture_empty": "Capture empty baseline",
           "capture_occupied": "Capture occupied baseline",
+          "sample_now": "Sample once now",
           "clear": "Clear baselines"
         }
       },
       "params": {
         "title": "Sampling parameters",
-        "description": "Changes take effect immediately (the integration reloads).\n\n**Heartbeat**: how often to sample normally. Used for self-correction and to keep the entity available.\n\n**Burst duration**: how long to sample continuously after an alarm.\n\n**Burst interval**: seconds between snapshots during a burst.\n\n**Stable frames**: consecutive agreeing frames required before the state changes.\n\n**Margin**: if the two scores differ by less than this, the state is kept unchanged.",
+        "description": "Changes take effect immediately (the integration reloads).\n\n**Heartbeat**: normal sampling interval, used for self-correction and to keep the entity available.\n\n**Burst duration**: how long to sample continuously after an alarm.\n\n**Burst interval**: seconds between snapshots during a burst.\n\n**Stable frames**: consecutive agreeing frames required before the state changes.\n\n**Margin**: if the two scores differ by less than this, the state is kept unchanged.",
         "data": {
           "heartbeat_seconds": "Heartbeat (s)",
           "burst_seconds": "Burst duration (s)",
@@ -45,7 +45,7 @@
       },
       "crop": {
         "title": "Crop region",
-        "description": "All four values are ratios of the image (0 = left/top, 1 = right/bottom).\n\nOnly this region is compared; the rest is ignored to avoid other cars and light reflections.\n\n**Note**: baselines are stored uncropped, cropping happens at compare time, so changing this does **not** require recapturing.",
+        "description": "All four values are image ratios (0 = left/top, 1 = right/bottom).\n\nOnly this region is compared; the rest is ignored to avoid other cars and light reflections.\n\n**Note**: baselines are stored uncropped and cropping happens at compare time, so changing this does **not** require recapturing.",
         "data": {
           "crop_left": "Left",
           "crop_top": "Top",
@@ -53,9 +53,30 @@
           "crop_bottom": "Bottom"
         }
       },
-      "capture_done": {
-        "title": "Result",
-        "description": "{result}"
+      "trigger": {
+        "title": "Alarm trigger entity",
+        "description": "Notifies the integration that something moved, so it starts sampling quickly.\n\nLine-crossing or motion detection from the same camera is recommended.\n\n**Leaving it empty is fine**: sampling then relies on the heartbeat only.",
+        "data": {
+          "trigger_entity": "Trigger entity"
+        }
+      },
+      "capture_empty": {
+        "title": "Capture empty baseline",
+        "description": "**This overwrites the existing empty baseline. Make sure the spot is empty right now.**\n\nTick the confirmation box to actually run it.",
+        "data": {
+          "confirm": "The spot is empty right now"
+        }
+      },
+      "capture_occupied": {
+        "title": "Capture occupied baseline",
+        "description": "**This overwrites the existing occupied baseline. Make sure the car is parked right now.**\n\nTick the confirmation box to actually run it.",
+        "data": {
+          "confirm": "The car is parked right now"
+        }
+      },
+      "sample_now": {
+        "title": "Sample once now",
+        "description": "Take a snapshot and evaluate immediately, without waiting for the heartbeat. Handy for tuning and first-time checks.\n\nSubmit to run."
       },
       "clear": {
         "title": "Clear baselines",
@@ -63,27 +84,20 @@
         "data": {
           "confirm": "Confirm"
         }
+      },
+      "result": {
+        "title": "Result",
+        "description": "{result}"
       }
     },
     "error": {
-      "unknown": "Capture failed, check the log"
+      "unknown": "Operation failed, check the log"
     }
   },
   "entity": {
-    "binary_sensor": {
-      "occupancy": {
-        "name": "Occupancy"
-      }
-    },
-    "button": {
-      "capture_empty": {
-        "name": "Capture empty baseline"
-      },
-      "capture_occupied": {
-        "name": "Capture occupied baseline"
-      },
-      "sample_now": {
-        "name": "Sample now"
+    "sensor": {
+      "status": {
+        "name": "Status"
       }
     }
   }

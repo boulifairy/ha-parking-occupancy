@@ -1,25 +1,31 @@
 """
 配置流程（首次添加）和选项流程（之后调整）。
 
-首次添加只问三件事：叫什么名字、抓哪个摄像头、听谁报警。
-其余参数都有合理默认值，之后在「选项」里随时改。
+设计原则：**注册时尽量少问，日常操作尽量藏起来。**
 
-选项页是一个菜单，进去后分为：
-    采样参数    —— 心跳间隔、连抓时长、连抓频率、防抖帧数、判定阈值
-    裁剪区域    —— 四个比例
-    采集空位底图
-    采集有车底图
-    清空底图
-每个子项进来都带着当前值，改完保存立即生效（会自动重载集成）。
+注册（只问一件事）
+    摄像头。名称可选，触发实体自动从摄像头的同设备实体里找
+    （越界侦测 > 区域入侵 > 移动侦测）。
+
+选项页（真正的操作入口）
+    采样参数 / 裁剪区域 / 报警触发实体 / 采集空位底图 / 采集有车底图 /
+    立即采样 / 清空底图
+
+采集底图会覆盖旧底图，属于破坏性操作，所以：
+    - 不放在设备卡片上（避免手滑）
+    - 进配置页后还要再勾一次确认
 """
 
 from __future__ import annotations
 
 import logging
+
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigEntry, OptionsFlowWithReload
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, OptionsFlowWithReload
 from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from .const import (
@@ -50,9 +56,16 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 
+# 自动探测触发实体时，按这个顺序打分（分高的优先）
+_TRIGGER_KEYWORDS = (
+    ("line", 3),        # 越界侦测：车进出穿过画线，最灵敏也最贴切
+    ("intrusion", 2),   # 区域入侵
+    ("motion", 1),      # 移动侦测
+)
+
 
 def _num(minimum: float, maximum: float, step: float) -> selector.NumberSelector:
-    """数字输入框的简写。BOX 模式表示直接填数字，不给滑块。"""
+    """数字输入框简写。BOX 模式 = 直接填数字，不用拖滑块。"""
     return selector.NumberSelector(
         selector.NumberSelectorConfig(
             min=minimum,
@@ -63,26 +76,58 @@ def _num(minimum: float, maximum: float, step: float) -> selector.NumberSelector
     )
 
 
-class ParkingOccupancyConfigFlow(ConfigFlow, domain=DOMAIN):
-    """首次添加时的向导。"""
+def _detect_trigger(hass, camera_entity: str) -> str:
+    """
+    从摄像头的同一个设备下面找最合适的报警实体。
 
-    VERSION = 1
+    为什么这样找：ONVIF 接入的摄像头，越界/入侵/移动侦测都是同一台设备
+    下的实体。按关键词打分挑一个，用户就不用自己去翻了。
+
+    找不到就返回空字符串（只靠心跳采样，功能仍然可用）。
+    """
+    ent_reg = er.async_get(hass)
+    cam_entry = ent_reg.async_get(camera_entity)
+    if cam_entry is None or cam_entry.device_id is None:
+        return ""
+
+    candidates = [
+        e.entity_id
+        for e in er.async_entries_for_device(ent_reg, cam_entry.device_id)
+        if e.domain == "binary_sensor" and not e.disabled_by
+    ]
+    if not candidates:
+        return ""
+
+    def score(entity_id: str) -> int:
+        eid = entity_id.lower()
+        return sum(points for kw, points in _TRIGGER_KEYWORDS if kw in eid)
+
+    candidates.sort(key=score, reverse=True)
+    return candidates[0] if score(candidates[0]) > 0 else ""
+
+
+class ParkingOccupancyConfigFlow(ConfigFlow, domain=DOMAIN):
+    """首次添加：只问摄像头。"""
+
+    VERSION = 2
 
     async def async_step_user(self, user_input=None):
         if user_input is not None:
-            # 防止同一个摄像头重复添加
-            await self.async_set_unique_id(user_input[CONF_CAMERA])
+            camera = user_input[CONF_CAMERA]
+            await self.async_set_unique_id(camera)
             self._abort_if_unique_id_configured()
+
+            trigger = _detect_trigger(self.hass, camera)
+            _LOGGER.info("自动探测到触发实体：%s", trigger or "（无）")
 
             return self.async_create_entry(
                 title=user_input.get(CONF_NAME, DEFAULT_NAME),
                 data={
                     CONF_NAME: user_input.get(CONF_NAME, DEFAULT_NAME),
-                    CONF_CAMERA: user_input[CONF_CAMERA],
-                    CONF_TRIGGER: user_input.get(CONF_TRIGGER, ""),
+                    CONF_CAMERA: camera,
+                    # 探测结果先存进 data；之后可以在选项里改（选项优先）
+                    CONF_TRIGGER: trigger,
                 },
-                # 首次添加时把默认参数写进 options，
-                # 这样后面在选项页里看到的就是实际生效的值
                 options={
                     CONF_HEARTBEAT: DEFAULT_HEARTBEAT,
                     CONF_BURST_SECONDS: DEFAULT_BURST_SECONDS,
@@ -104,9 +149,6 @@ class ParkingOccupancyConfigFlow(ConfigFlow, domain=DOMAIN):
                     vol.Required(CONF_CAMERA): selector.EntitySelector(
                         selector.EntitySelectorConfig(domain="camera")
                     ),
-                    vol.Optional(CONF_TRIGGER): selector.EntitySelector(
-                        selector.EntitySelectorConfig(domain="binary_sensor")
-                    ),
                 }
             ),
         )
@@ -118,13 +160,13 @@ class ParkingOccupancyConfigFlow(ConfigFlow, domain=DOMAIN):
 
 class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
     """
-    选项流程：一个菜单，五件事。
+    选项流程：一个菜单，七件事。
 
-    用 OptionsFlowWithReload，保存后 HA 会自动重载集成，
-    新参数（尤其是心跳间隔）立刻生效，不用重启 HA。
+    用 OptionsFlowWithReload：保存后 HA 自动重载集成，
+    新参数立刻生效，不用重启 HA。
     """
 
-    # ---- 菜单 ----
+    # ---------------- 菜单 ----------------
 
     async def async_step_init(self, user_input=None):
         return self.async_show_menu(
@@ -132,17 +174,19 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
             menu_options=[
                 "params",
                 "crop",
+                "trigger",
                 "capture_empty",
                 "capture_occupied",
+                "sample_now",
                 "clear",
             ],
         )
 
-    # ---- 采样参数 ----
+    # ---------------- 采样参数 ----------------
 
     async def async_step_params(self, user_input=None):
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            return self.async_create_entry(data={**self.config_entry.options, **user_input})
 
         opts = self.config_entry.options
         return self.async_show_form(
@@ -173,12 +217,12 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
             ),
         )
 
-    # ---- 裁剪区域 ----
+    # ---------------- 裁剪区域 ----------------
 
     async def async_step_crop(self, user_input=None):
         if user_input is not None:
-            # 裁剪变了，底图特征要重算，这里直接触发一次采样即可
-            return self.async_create_entry(data=user_input)
+            # 裁剪变了要重算底图特征，集成重载时会自动重新加载
+            return self.async_create_entry(data={**self.config_entry.options, **user_input})
 
         opts = self.config_entry.options
         return self.async_show_form(
@@ -201,45 +245,109 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
             ),
         )
 
-    # ---- 采集底图 ----
+    # ---------------- 报警触发实体 ----------------
+
+    async def async_step_trigger(self, user_input=None):
+        if user_input is not None:
+            # 允许清空（只靠心跳）
+            value = user_input.get(CONF_TRIGGER) or ""
+            return self.async_create_entry(
+                data={**self.config_entry.options, CONF_TRIGGER: value}
+            )
+
+        current = self.config_entry.options.get(
+            CONF_TRIGGER, self.config_entry.data.get(CONF_TRIGGER, "")
+        )
+        schema = {}
+        if current:
+            schema[vol.Optional(CONF_TRIGGER, default=current)] = selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="binary_sensor")
+            )
+        else:
+            schema[vol.Optional(CONF_TRIGGER)] = selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="binary_sensor")
+            )
+
+        return self.async_show_form(step_id="trigger", data_schema=vol.Schema(schema))
+
+    # ---------------- 采集底图（带确认） ----------------
 
     async def async_step_capture_empty(self, user_input=None):
-        return await self._async_capture("empty")
+        return await self._async_capture_with_confirm("empty", user_input)
 
     async def async_step_capture_occupied(self, user_input=None):
-        return await self._async_capture("occupied")
+        return await self._async_capture_with_confirm("occupied", user_input)
 
-    async def _async_capture(self, kind: str):
+    async def _async_capture_with_confirm(self, kind: str, user_input):
         """
-        采集并展示结果。
+        采集底图要二次确认。
 
-        注意：这里**不保存 options**，所以不会触发集成重载，
-        采完底图后原样回到菜单即可。
+        因为采集会覆盖旧底图，误触代价不小，所以：
+            进配置页 → 选菜单项 → 再勾一次确认 → 才真正执行
         """
-        coordinator = self.hass.data[DOMAIN][self.config_entry.entry_id]
-        result = await coordinator.async_capture_baseline(kind)
+        step_id = f"capture_{kind}"
+
+        if user_input is not None:
+            if not user_input.get("confirm"):
+                # 没勾确认，直接回菜单，什么都不做
+                return await self.async_step_init()
+
+            coordinator = self.hass.data[DOMAIN][self.config_entry.entry_id]
+            result = await coordinator.async_capture_baseline(kind)
+            return self.async_show_form(
+                step_id="result",
+                data_schema=vol.Schema({}),
+                description_placeholders={"result": result},
+            )
+
         return self.async_show_form(
-            step_id="capture_done",
-            data_schema=vol.Schema({}),
-            description_placeholders={"result": result},
+            step_id=step_id,
+            data_schema=vol.Schema(
+                {vol.Required("confirm", default=False): selector.BooleanSelector()}
+            ),
         )
 
-    async def async_step_capture_done(self, user_input=None):
-        """点「完成」回到菜单。"""
+    # ---------------- 立即采样 ----------------
+
+    async def async_step_sample_now(self, user_input=None):
+        if user_input is not None:
+            coordinator = self.hass.data[DOMAIN][self.config_entry.entry_id]
+            await coordinator.async_sample()
+            c = coordinator
+            if c.occupied is None:
+                text = "采样完成：还分不清（去看 corr 属性）"
+            else:
+                text = (
+                    f"采样完成：{'有车' if c.occupied else '没车'}"
+                    f"（有车 {c.corr_occupied:.3f} / 空位 {c.corr_empty:.3f}）"
+                )
+            return self.async_show_form(
+                step_id="result",
+                data_schema=vol.Schema({}),
+                description_placeholders={"result": text},
+            )
+
+        return self.async_show_form(
+            step_id="sample_now",
+            data_schema=vol.Schema({}),
+        )
+
+    # ---------------- 结果页 / 返回 ----------------
+
+    async def async_step_result(self, user_input=None):
+        """显示结果后点「完成」回菜单。"""
         return await self.async_step_init()
 
-    # ---- 清空底图 ----
+    # ---------------- 清空底图 ----------------
 
     async def async_step_clear(self, user_input=None):
         if user_input is not None:
             if not user_input.get("confirm"):
-                # 没勾确认，直接回菜单
                 return await self.async_step_init()
-
             coordinator = self.hass.data[DOMAIN][self.config_entry.entry_id]
             result = await coordinator.async_clear_baselines()
             return self.async_show_form(
-                step_id="capture_done",
+                step_id="result",
                 data_schema=vol.Schema({}),
                 description_placeholders={"result": result},
             )
@@ -247,8 +355,6 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(
             step_id="clear",
             data_schema=vol.Schema(
-                {
-                    vol.Required("confirm", default=False): selector.BooleanSelector(),
-                }
+                {vol.Required("confirm", default=False): selector.BooleanSelector()}
             ),
         )

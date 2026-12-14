@@ -23,7 +23,7 @@ from .coordinator import ParkingCoordinator
 _LOGGER = logging.getLogger(__name__)
 
 # 这个集成会创建哪些平台的实体
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.BUTTON]
+PLATFORMS: list[Platform] = [Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

@@ -178,7 +178,8 @@ class ParkingCoordinator:
 
         # ---- 基础配置 ----
         self.camera_entity: str = entry.data[CONF_CAMERA]
-        self.trigger_entity: str = entry.data.get(CONF_TRIGGER) or ""
+        # 触发实体不在这里存，用下面的 trigger_entity 属性现取（选项优先），
+        # 这样在配置页改了之后重载即刻生效。
 
         # ---- 运行时状态 ----
         self.occupied: Optional[bool] = None      # 当前认定：True 有车 / False 没车 / None 未知
@@ -210,6 +211,20 @@ class ParkingCoordinator:
 
     def _opt(self, key: str, default):
         return self.entry.options.get(key, default)
+
+    @property
+    def trigger_entity(self) -> str:
+        """
+        报警触发实体（监听它变成 on 就进入高频采样）。
+
+        取值优先级：
+            ① 选项里设的（用户可以在配置页改）
+            ② 首次添加时自动探测的结果（存在 data 里）
+            ③ 空字符串 —— 只靠心跳采样，功能仍然可用
+        """
+        return self.entry.options.get(
+            CONF_TRIGGER, self.entry.data.get(CONF_TRIGGER, "")
+        ) or ""
 
     @property
     def heartbeat(self) -> int:
