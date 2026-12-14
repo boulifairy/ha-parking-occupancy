@@ -3,14 +3,18 @@
     "step": {
       "user": {
         "title": "Add parking occupancy",
-        "description": "Pick a camera. Everything else can be adjusted later under Configure.\n\n**How it works**: a snapshot is compared against two baselines (empty spot / car parked); whichever it resembles more wins.\n\n**After choosing a camera**, the integration auto-detects an alarm entity from the same device (line crossing > intrusion > motion). If none is found, sampling runs on the heartbeat only.\n\n**Next step**: open Configure -> Capture empty baseline and Capture occupied baseline once each.",
+        "description": "Pick a camera and two state labels; everything else can be adjusted later under Configure.\n\n**The same camera can be added multiple times**: once for the parking spot (occupied / free) and once for the north door (open / closed), each with its own crop region and baselines.\n\n**How it works**: a snapshot is compared against two baselines; the one it resembles more decides which label is shown.\n\n**Next step**: open Configure -> capture baseline 1 and baseline 2 once each.",
         "data": {
           "name": "Name",
-          "camera_entity": "Camera"
+          "camera_entity": "Camera",
+          "state_on_label": "Label when baseline 2 matches",
+          "state_off_label": "Label when baseline 1 matches"
         },
         "data_description": {
           "name": "Device name shown in Home Assistant.",
-          "camera_entity": "Camera entity used for snapshots."
+          "camera_entity": "Camera entity used for snapshots.",
+          "state_on_label": "e.g. 'Occupied' for a parking spot, 'Open' for a door.",
+          "state_off_label": "e.g. 'Free' for a parking spot, 'Closed' for a door."
         }
       }
     },
@@ -26,10 +30,11 @@
           "params": "Sampling parameters",
           "crop": "Crop region",
           "trigger": "Alarm trigger entity",
-          "capture_empty": "Capture empty baseline",
-          "capture_occupied": "Capture occupied baseline",
+          "capture_empty": "Capture baseline 1 (free / closed)",
+          "capture_occupied": "Capture baseline 2 (occupied / open)",
           "sample_now": "Sample once now",
-          "clear": "Clear baselines"
+          "clear": "Clear baselines",
+          "labels": "State labels"
         }
       },
       "params": {
@@ -61,17 +66,17 @@
         }
       },
       "capture_empty": {
-        "title": "Capture empty baseline",
-        "description": "**This overwrites the existing empty baseline. Make sure the spot is empty right now.**\n\nTick the confirmation box to actually run it.",
+        "title": "Capture baseline 1",
+        "description": "**This overwrites the existing baseline 1. Make sure the current state is 'no car / door closed'.**\n\nTick the confirmation box to actually run it.",
         "data": {
-          "confirm": "The spot is empty right now"
+          "confirm": "The current state is 'no car / closed'"
         }
       },
       "capture_occupied": {
-        "title": "Capture occupied baseline",
-        "description": "**This overwrites the existing occupied baseline. Make sure the car is parked right now.**\n\nTick the confirmation box to actually run it.",
+        "title": "Capture baseline 2",
+        "description": "**This overwrites the existing baseline 2. Make sure the current state is 'car parked / door open'.**\n\nTick the confirmation box to actually run it.",
         "data": {
-          "confirm": "The car is parked right now"
+          "confirm": "The current state is 'car parked / open'"
         }
       },
       "sample_now": {
@@ -88,6 +93,14 @@
       "result": {
         "title": "Result",
         "description": "{result}"
+      },
+      "labels": {
+        "title": "State labels",
+        "description": "Customise the text shown by the sensor.\n\nThe first value is shown when **baseline 2** matches, the second when **baseline 1** matches.\n\nExamples: parking spot -> 'Occupied / Free'; door -> 'Open / Closed'.",
+        "data": {
+          "state_on_label": "When baseline 2 matches",
+          "state_off_label": "When baseline 1 matches"
+        }
       }
     },
     "error": {

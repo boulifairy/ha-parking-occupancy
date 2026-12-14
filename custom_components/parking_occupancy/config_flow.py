@@ -40,6 +40,8 @@ from .const import (
     CONF_MARGIN,
     CONF_NAME,
     CONF_STABLE_FRAMES,
+    CONF_STATE_OFF,
+    CONF_STATE_ON,
     CONF_TRIGGER,
     DEFAULT_BURST_INTERVAL,
     DEFAULT_BURST_SECONDS,
@@ -51,6 +53,8 @@ from .const import (
     DEFAULT_MARGIN,
     DEFAULT_NAME,
     DEFAULT_STABLE_FRAMES,
+    DEFAULT_STATE_OFF,
+    DEFAULT_STATE_ON,
     DOMAIN,
 )
 
@@ -109,12 +113,17 @@ def _detect_trigger(hass, camera_entity: str) -> str:
 class ParkingOccupancyConfigFlow(ConfigFlow, domain=DOMAIN):
     """首次添加：只问摄像头。"""
 
-    VERSION = 2
+    VERSION = 3
 
     async def async_step_user(self, user_input=None):
         if user_input is not None:
             camera = user_input[CONF_CAMERA]
-            await self.async_set_unique_id(camera)
+            name = user_input.get(CONF_NAME, DEFAULT_NAME)
+
+            # 注意：unique_id 里带上了名称，而不是只用摄像头。
+            # 因为同一个摄像头可能要检测多个区域（车位、北门……），
+            # 只按摄像头去重会导致第二个加不进来。
+            await self.async_set_unique_id(f"{camera}#{name}")
             self._abort_if_unique_id_configured()
 
             trigger = _detect_trigger(self.hass, camera)
@@ -129,6 +138,8 @@ class ParkingOccupancyConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_TRIGGER: trigger,
                 },
                 options={
+                    CONF_STATE_ON: user_input.get(CONF_STATE_ON, DEFAULT_STATE_ON),
+                    CONF_STATE_OFF: user_input.get(CONF_STATE_OFF, DEFAULT_STATE_OFF),
                     CONF_HEARTBEAT: DEFAULT_HEARTBEAT,
                     CONF_BURST_SECONDS: DEFAULT_BURST_SECONDS,
                     CONF_BURST_INTERVAL: DEFAULT_BURST_INTERVAL,
@@ -149,6 +160,8 @@ class ParkingOccupancyConfigFlow(ConfigFlow, domain=DOMAIN):
                     vol.Required(CONF_CAMERA): selector.EntitySelector(
                         selector.EntitySelectorConfig(domain="camera")
                     ),
+                    vol.Optional(CONF_STATE_ON, default=DEFAULT_STATE_ON): selector.TextSelector(),
+                    vol.Optional(CONF_STATE_OFF, default=DEFAULT_STATE_OFF): selector.TextSelector(),
                 }
             ),
         )
@@ -173,6 +186,7 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
             step_id="init",
             menu_options=[
                 "params",
+                "labels",
                 "crop",
                 "trigger",
                 "capture_empty",
@@ -213,6 +227,36 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
                         CONF_MARGIN,
                         default=opts.get(CONF_MARGIN, DEFAULT_MARGIN),
                     ): _num(0.0, 0.5, 0.01),
+                }
+            ),
+        )
+
+    # ---------------- 状态文字 ----------------
+
+    async def async_step_labels(self, user_input=None):
+        """
+        自定义传感器显示的文字。
+
+        车位检测 → 有车 / 没车
+        车库北门 → 开门 / 关门
+        改完立即生效（重载会自动重建实体状态）。
+        """
+        if user_input is not None:
+            return self.async_create_entry(data={**self.config_entry.options, **user_input})
+
+        opts = self.config_entry.options
+        return self.async_show_form(
+            step_id="labels",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_STATE_ON,
+                        default=opts.get(CONF_STATE_ON, DEFAULT_STATE_ON),
+                    ): selector.TextSelector(),
+                    vol.Required(
+                        CONF_STATE_OFF,
+                        default=opts.get(CONF_STATE_OFF, DEFAULT_STATE_OFF),
+                    ): selector.TextSelector(),
                 }
             ),
         )

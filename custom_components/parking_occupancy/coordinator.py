@@ -17,6 +17,7 @@ import io
 import logging
 import math
 import os
+import shutil
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -42,6 +43,8 @@ from .const import (
     CONF_HEARTBEAT,
     CONF_MARGIN,
     CONF_STABLE_FRAMES,
+    CONF_STATE_OFF,
+    CONF_STATE_ON,
     CONF_TRIGGER,
     DATA_SUBDIR,
     DEBUG_LAST,
@@ -54,6 +57,8 @@ from .const import (
     DEFAULT_HEARTBEAT,
     DEFAULT_MARGIN,
     DEFAULT_STABLE_FRAMES,
+    DEFAULT_STATE_OFF,
+    DEFAULT_STATE_ON,
     EVENT_STATE_CHANGED,
     FEATURE_SIZE,
     UNAVAILABLE_FACTOR,
@@ -247,6 +252,16 @@ class ParkingCoordinator:
         return float(self._opt(CONF_MARGIN, DEFAULT_MARGIN))
 
     @property
+    def state_on_label(self) -> str:
+        """命中第二张底图时显示的文字（车位=有车，门=开门）。"""
+        return self._opt(CONF_STATE_ON, DEFAULT_STATE_ON)
+
+    @property
+    def state_off_label(self) -> str:
+        """命中第一张底图时显示的文字（车位=没车，门=关门）。"""
+        return self._opt(CONF_STATE_OFF, DEFAULT_STATE_OFF)
+
+    @property
     def crop(self) -> tuple[float, float, float, float]:
         return (
             float(self._opt(CONF_CROP_LEFT, DEFAULT_CROP_LEFT)),
@@ -261,7 +276,32 @@ class ParkingCoordinator:
 
     @property
     def data_dir(self) -> str:
-        return self.hass.config.path(DATA_SUBDIR)
+        """
+        本实例的底图目录。
+
+        每个配置条目一个子目录（用 entry_id，纯 ASCII、稳定不变），
+        这样一个摄像头可以添加多次（车位、北门……），底图互不覆盖。
+        """
+        return os.path.join(self.hass.config.path(DATA_SUBDIR), self.entry.entry_id)
+
+    def _migrate_legacy_baselines(self) -> None:
+        """
+        把旧版本放在根目录的底图搬进本实例的子目录。
+
+        v1.1 及以前只有一个实例，底图在 config/parking_occupancy/ 下；
+        v1.2 起按实例分目录。第一次启动时把老文件挪进来，用户不用重采。
+        只在子目录里还没有底图、且根目录存在老文件时才搬。
+        """
+        root = self.hass.config.path(DATA_SUBDIR)
+        for kind, fname in (("empty", BASELINE_EMPTY), ("occupied", BASELINE_OCCUPIED)):
+            legacy = os.path.join(root, fname)
+            target = os.path.join(self.data_dir, fname)
+            if os.path.exists(legacy) and not os.path.exists(target):
+                try:
+                    shutil.move(legacy, target)
+                    _LOGGER.info("已把旧底图搬入实例目录：%s", target)
+                except Exception as err:
+                    _LOGGER.warning("迁移旧底图失败 %s：%s", legacy, err)
 
     def baseline_path(self, kind: str) -> str:
         name = BASELINE_EMPTY if kind == "empty" else BASELINE_OCCUPIED
@@ -297,6 +337,7 @@ class ParkingCoordinator:
     async def async_setup(self) -> None:
         """挂定时器、挂事件监听、加载底图。"""
         os.makedirs(self.data_dir, exist_ok=True)
+        self._migrate_legacy_baselines()
         await self._load_baselines()
 
         # 心跳：不论有没有报警，都定期采一次，用来兜底和维持"可用"

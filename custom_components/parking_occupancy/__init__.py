@@ -17,7 +17,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
+from .const import CONF_STATE_OFF, CONF_STATE_ON, DEFAULT_STATE_OFF, DEFAULT_STATE_ON, DOMAIN
 from .coordinator import ParkingCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -40,8 +40,18 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     并让条目卡在 migration_error 状态 —— 集成不会加载，实体全部消失。
     """
     if entry.version == 1:
-        _LOGGER.info("把配置条目从 v1 迁移到 v2（仅版本号变更）")
+        _LOGGER.info("配置条目 v1 → v2（实体平台改为 sensor，配置结构不变）")
         hass.config_entries.async_update_entry(entry, version=2)
+
+    if entry.version == 2:
+        # v3 新增状态文字。老条目不补默认值的话，传感器会显示空字符串。
+        options = dict(entry.options)
+        options.setdefault(CONF_STATE_ON, DEFAULT_STATE_ON)
+        options.setdefault(CONF_STATE_OFF, DEFAULT_STATE_OFF)
+        _LOGGER.info("配置条目 v2 → v3（补充状态文字默认值）")
+        hass.config_entries.async_update_entry(entry, options=options, version=3)
+
+    if entry.version <= 3:
         return True
 
     return False

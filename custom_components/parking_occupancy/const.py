@@ -7,8 +7,10 @@
 # 集成域名，必须和文件夹名、manifest.json 里的 domain 完全一致
 DOMAIN = "parking_occupancy"
 
-# 底图和状态文件存放的目录（相对 HA 的 config 目录）
-# 例：/config/parking_occupancy/
+# 底图存放的根目录（相对 HA 的 config 目录）
+#   实际每个实例用自己的子目录：<根>/<entry_id>/
+#   这样一个摄像头可以加多次（车位、北门……），底图互不干扰。
+#   例：/config/parking_occupancy/01M9RDWQ0Y3B4GTJZSR3XJ83KF/empty.jpg
 DATA_SUBDIR = "parking_occupancy"
 
 # ---------------- 配置项键名 ----------------
@@ -16,6 +18,10 @@ DATA_SUBDIR = "parking_occupancy"
 CONF_CAMERA = "camera_entity"          # 抓哪个摄像头的快照
 CONF_TRIGGER = "trigger_entity"        # 监听哪个实体作为"可能变化了"的信号
 CONF_NAME = "name"                     # 设备/实体显示名
+
+# 状态文字。车位用「有车/没车」，门用「开门/关门」——同一个集成干两件事。
+CONF_STATE_ON = "state_on_label"       # 命中第二张底图时显示的文字
+CONF_STATE_OFF = "state_off_label"     # 命中第一张底图时显示的文字
 
 # 以下这些在「选项」里随时可改
 CONF_HEARTBEAT = "heartbeat_seconds"   # 平时多久采一次
@@ -32,6 +38,8 @@ CONF_CROP_BOTTOM = "crop_bottom"
 
 # ---------------- 默认值 ----------------
 DEFAULT_NAME = "车位检测"
+DEFAULT_STATE_ON = "有车"
+DEFAULT_STATE_OFF = "没车"
 
 DEFAULT_HEARTBEAT = 600        # 10 分钟
 DEFAULT_BURST_SECONDS = 60     # 报警后连抓 1 分钟

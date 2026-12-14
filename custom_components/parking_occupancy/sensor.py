@@ -29,9 +29,10 @@ from .coordinator import ParkingCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
-# 状态值。用中文直接表达，dashboard 和通知里都顺眼。
-STATE_OCCUPIED = "有车"
-STATE_EMPTY = "没车"
+# 状态文字不再写死：每个实例可以在配置页自定义。
+#   车位检测 → 有车 / 没车
+#   车库北门 → 开门 / 关门
+# 默认值在 const.py 里（DEFAULT_STATE_ON / DEFAULT_STATE_OFF）。
 
 
 async def async_setup_entry(
@@ -95,7 +96,11 @@ class ParkingStatusSensor(SensorEntity):
         """
         if self._coordinator.occupied is None:
             return None
-        return STATE_OCCUPIED if self._coordinator.occupied else STATE_EMPTY
+        # True = 命中第二张底图（车位有车 / 门是开着的）
+        # False = 命中第一张底图（车位没车 / 门是关着的）
+        if self._coordinator.occupied:
+            return self._coordinator.state_on_label
+        return self._coordinator.state_off_label
 
     @property
     def extra_state_attributes(self) -> dict:
@@ -118,6 +123,8 @@ class ParkingStatusSensor(SensorEntity):
             "trigger": c.trigger_entity or None,
             "has_empty_baseline": c.has_baseline("empty"),
             "has_occupied_baseline": c.has_baseline("occupied"),
+            "state_on_label": c.state_on_label,
+            "state_off_label": c.state_off_label,
             "heartbeat_seconds": c.heartbeat,
             "burst_seconds": c.burst_seconds,
             "stable_frames": c.stable_frames,
