@@ -486,8 +486,31 @@ class ParkingCoordinator:
         if kind not in ("empty", "occupied"):
             return f"未知类型 {kind}"
 
-        if not src_path or not os.path.exists(src_path):
-            return f"文件不存在：{src_path}"
+        if not src_path:
+            return "没有收到文件路径"
+
+        # HA 的文件选择器返回的通常是「相对 config 目录」的路径（比如 abc.jpg），
+        # 也可能给绝对路径。这里统一解析成真实存在的文件。
+        candidates = []
+        if os.path.isabs(src_path):
+            candidates.append(src_path)
+        else:
+            candidates.append(self.hass.config.path(src_path))          # /config/<相对路径>
+            candidates.append(os.path.join(self.data_dir, src_path))   # 底图目录下
+
+        resolved = next((c for c in candidates if os.path.exists(c)), None)
+
+        # 还找不到就按文件名在整个 config 目录里找一下（上传后的落点不固定）
+        if resolved is None:
+            base = os.path.basename(src_path)
+            for root, _dirs, files in os.walk(self.hass.config.path()):
+                if base in files:
+                    resolved = os.path.join(root, base)
+                    break
+
+        if resolved is None:
+            return f"文件不存在：{src_path}（找过 {', '.join(candidates)}）"
+        src_path = resolved
 
         # ---- 校验：读得出来、尺寸够、不是废图 ----
         try:

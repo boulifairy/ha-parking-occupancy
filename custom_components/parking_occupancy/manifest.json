@@ -1,7 +1,7 @@
 {
   "domain": "parking_occupancy",
   "name": "车位检测",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "documentation": "https://github.com/boulifairy/ha-parking-occupancy",
   "issue_tracker": "https://github.com/boulifairy/ha-parking-occupancy/issues",
   "codeowners": [
