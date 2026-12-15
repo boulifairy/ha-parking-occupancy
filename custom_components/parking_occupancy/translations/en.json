@@ -29,13 +29,14 @@
       },
       "params": {
         "title": "Sampling parameters",
-        "description": "Changes take effect immediately (the integration reloads).\n\n**Heartbeat**: normal sampling interval, used for self-correction and to keep the entity available.\n\n**Burst duration**: how long to sample continuously after an alarm.\n\n**Burst interval**: seconds between snapshots during a burst.\n\n**Stable frames**: consecutive agreeing frames required before the state changes.\n\n**Margin**: if the two scores differ by less than this, the state is kept unchanged.",
+        "description": "Changes take effect immediately (the integration reloads).\n\n**Heartbeat**: normal sampling interval, used for self-correction and to keep the entity available.\n\n**Burst duration**: how long to sample continuously after an alarm.\n\n**Burst interval**: seconds between snapshots during a burst.\n\n**Stable frames**: consecutive agreeing frames required before the state changes.\n\n**Sustained for**: the verdict must persist this many seconds before the state changes. Headlights or IR cut switches can briefly look like the other baseline; frame count alone (1 s per frame) is too short.\n\n**Margin**: if the two scores differ by less than this, the state is kept unchanged.",
         "data": {
           "heartbeat_seconds": "Heartbeat (s)",
           "burst_seconds": "Burst duration (s)",
           "burst_interval": "Burst interval (s)",
           "stable_frames": "Stable frames",
-          "margin": "Decision margin"
+          "margin": "Decision margin",
+          "stable_seconds": "Sustained for (s)"
         }
       },
       "crop": {

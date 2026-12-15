@@ -40,6 +40,7 @@ from .const import (
     CONF_MARGIN,
     CONF_NAME,
     CONF_STABLE_FRAMES,
+    CONF_STABLE_SECONDS,
     CONF_STATE_OFF,
     CONF_STATE_ON,
     CONF_TRIGGER,
@@ -53,6 +54,7 @@ from .const import (
     DEFAULT_MARGIN,
     DEFAULT_NAME,
     DEFAULT_STABLE_FRAMES,
+    DEFAULT_STABLE_SECONDS,
     DEFAULT_STATE_OFF,
     DEFAULT_STATE_ON,
     DOMAIN,
@@ -113,7 +115,7 @@ def _detect_trigger(hass, camera_entity: str) -> str:
 class ParkingOccupancyConfigFlow(ConfigFlow, domain=DOMAIN):
     """首次添加：只问摄像头。"""
 
-    VERSION = 3
+    VERSION = 4
 
     async def async_step_user(self, user_input=None):
         if user_input is not None:
@@ -144,6 +146,7 @@ class ParkingOccupancyConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_BURST_SECONDS: DEFAULT_BURST_SECONDS,
                     CONF_BURST_INTERVAL: DEFAULT_BURST_INTERVAL,
                     CONF_STABLE_FRAMES: DEFAULT_STABLE_FRAMES,
+                    CONF_STABLE_SECONDS: DEFAULT_STABLE_SECONDS,
                     CONF_MARGIN: DEFAULT_MARGIN,
                     CONF_CROP_LEFT: DEFAULT_CROP_LEFT,
                     CONF_CROP_TOP: DEFAULT_CROP_TOP,
@@ -259,6 +262,12 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
                         CONF_STABLE_FRAMES,
                         default=opts.get(CONF_STABLE_FRAMES, DEFAULT_STABLE_FRAMES),
                     ): _num(1, 20, 1),
+                    vol.Required(
+                        CONF_STABLE_SECONDS,
+                        default=opts.get(
+                            CONF_STABLE_SECONDS, DEFAULT_STABLE_SECONDS
+                        ),
+                    ): _num(0, 600, 5),
                     vol.Required(
                         CONF_MARGIN,
                         default=opts.get(CONF_MARGIN, DEFAULT_MARGIN),

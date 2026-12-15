@@ -18,7 +18,7 @@ import logging
 import math
 import os
 import shutil
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from homeassistant.components.camera import async_get_image
@@ -51,6 +51,7 @@ from .const import (
     CONF_HEARTBEAT,
     CONF_MARGIN,
     CONF_STABLE_FRAMES,
+    CONF_STABLE_SECONDS,
     CONF_STATE_OFF,
     CONF_STATE_ON,
     CONF_TRIGGER,
@@ -65,6 +66,7 @@ from .const import (
     DEFAULT_HEARTBEAT,
     DEFAULT_MARGIN,
     DEFAULT_STABLE_FRAMES,
+    DEFAULT_STABLE_SECONDS,
     DEFAULT_STATE_OFF,
     DEFAULT_STATE_ON,
     EVENT_STATE_CHANGED,
@@ -203,6 +205,8 @@ class ParkingCoordinator:
 
         # 防抖：连续 N 帧同一结论才真正改状态
         self._candidates: list[bool] = []
+        # 当前候选结论是从什么时候开始的（用于「持续时长」防抖）
+        self._candidate_since: Optional[datetime] = None
 
         # 高频连抓的截止时间与任务句柄
         self._burst_until: Optional[datetime] = None
@@ -254,6 +258,11 @@ class ParkingCoordinator:
     @property
     def stable_frames(self) -> int:
         return int(self._opt(CONF_STABLE_FRAMES, DEFAULT_STABLE_FRAMES))
+
+    @property
+    def stable_seconds(self) -> float:
+        """结论要持续多少秒才改状态（防瞬时亮光/车灯误判）。"""
+        return float(self._opt(CONF_STABLE_SECONDS, DEFAULT_STABLE_SECONDS))
 
     @property
     def margin(self) -> float:
@@ -648,22 +657,39 @@ class ParkingCoordinator:
         if verdict is None:
             # 中间态（比如倒车途中），清空候选，等下一帧
             self._candidates.clear()
+            self._candidate_since = None
             self._notify()
             return
 
-        # 防抖：连续 N 帧同一结论才真正改状态。
+        # 防抖：连续 N 帧同一结论、并且**持续够久**才真正改状态。
         #
-        # 例外：当前还没有任何状态时（刚装好、刚加集成），第一帧直接生效。
-        # 否则要等 stable_frames × 心跳（默认 3 × 10 分钟）才看到第一个结果，
-        # 体验很差。之后的变化仍走防抖，避免进出过程中乱跳。
+        # 为什么除了帧数还要看时间：高频连抓是 1 秒一帧，3 帧只有 3 秒。
+        # 车灯扫过、对向车灯、镜头自动切红外都会让画面短暂像另一张底图，
+        # 3 秒就被误判（2026-12-15 北门就被车灯误报了一次「开门」）。
+        #
+        # 例外：当前还没有任何状态时（刚装好、刚加集成），第一帧直接生效，
+        # 否则要等 stable_frames × 心跳才看到第一个结果，体验很差。
+        now = datetime.now(timezone.utc)
         if self._candidates and self._candidates[-1] == verdict:
             self._candidates.append(verdict)
         else:
+            # 结论变了，重新计时
             self._candidates = [verdict]
+            self._candidate_since = now
 
         need = 1 if self.occupied is None else self.stable_frames
+        elapsed = (
+            (now - self._candidate_since).total_seconds()
+            if self._candidate_since is not None
+            else 0.0
+        )
+        need_seconds = 0.0 if self.occupied is None else self.stable_seconds
 
-        if len(self._candidates) >= need and verdict != self.occupied:
+        if (
+            len(self._candidates) >= need
+            and elapsed >= need_seconds
+            and verdict != self.occupied
+        ):
             self._apply(verdict)
 
         self._notify()
@@ -679,6 +705,7 @@ class ParkingCoordinator:
         )
         self.occupied = value
         self._candidates.clear()
+        self._candidate_since = None
 
         # 发个事件，方便做自动化或调试（也可以直接监听实体）
         self.hass.bus.async_fire(

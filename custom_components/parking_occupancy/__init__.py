@@ -17,7 +17,15 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_STATE_OFF, CONF_STATE_ON, DEFAULT_STATE_OFF, DEFAULT_STATE_ON, DOMAIN
+from .const import (
+    CONF_STABLE_SECONDS,
+    CONF_STATE_OFF,
+    CONF_STATE_ON,
+    DEFAULT_STABLE_SECONDS,
+    DEFAULT_STATE_OFF,
+    DEFAULT_STATE_ON,
+    DOMAIN,
+)
 from .coordinator import ParkingCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -51,7 +59,14 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         _LOGGER.info("配置条目 v2 → v3（补充状态文字默认值）")
         hass.config_entries.async_update_entry(entry, options=options, version=3)
 
-    if entry.version <= 3:
+    if entry.version == 3:
+        # v4 新增「持续时长」（结论要持续多少秒才改状态）
+        options = dict(entry.options)
+        options.setdefault(CONF_STABLE_SECONDS, DEFAULT_STABLE_SECONDS)
+        _LOGGER.info("配置条目 v3 → v4（补充持续时长默认值）")
+        hass.config_entries.async_update_entry(entry, options=options, version=4)
+
+    if entry.version <= 4:
         return True
 
     return False

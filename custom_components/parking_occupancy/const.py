@@ -45,6 +45,7 @@ DEFAULT_HEARTBEAT = 600        # 10 分钟
 DEFAULT_BURST_SECONDS = 60     # 报警后连抓 1 分钟
 DEFAULT_BURST_INTERVAL = 1     # 每秒 1 张
 DEFAULT_STABLE_FRAMES = 3      # 连续 3 帧一致
+DEFAULT_STABLE_SECONDS = 15    # 结论持续 15 秒以上才真的改状态
 DEFAULT_MARGIN = 0.03          # 3% 差距
 
 # 裁剪默认值：实测这两张底图相关 0.51，差距足够
