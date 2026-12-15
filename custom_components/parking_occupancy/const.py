@@ -28,6 +28,11 @@ CONF_HEARTBEAT = "heartbeat_seconds"   # 平时多久采一次
 CONF_BURST_SECONDS = "burst_seconds"   # 报警后连抓多久
 CONF_BURST_INTERVAL = "burst_interval"  # 连抓间隔（秒）
 CONF_STABLE_FRAMES = "stable_frames"    # 连续几帧一致才改状态
+
+# 除了连续帧数，还要求结论**持续多少秒**才改状态。
+# 为什么需要：高频连抓是 1 秒一帧，3 帧只有 3 秒——车灯扫过、
+# 镜头自动切红外都会让画面短暂像另一张底图，就误判了。
+CONF_STABLE_SECONDS = "stable_seconds"
 CONF_MARGIN = "margin"                 # 两张底图得分差多少算"分不清"
 
 # 裁剪区域，四个都是画面比例 0~1
