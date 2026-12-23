@@ -34,6 +34,7 @@ CONF_STABLE_FRAMES = "stable_frames"    # 连续几帧一致才改状态
 # 镜头自动切红外都会让画面短暂像另一张底图，就误判了。
 CONF_STABLE_SECONDS = "stable_seconds"
 CONF_MARGIN = "margin"                 # 两张底图得分差多少算"分不清"
+CONF_MIN_CORR = "min_corr"             # 最高相关性低于此值也判"分不清"（防止两张底图都不像时强行二选一）
 
 # 裁剪区域，四个都是画面比例 0~1
 CONF_CROP_LEFT = "crop_left"
@@ -52,6 +53,7 @@ DEFAULT_BURST_INTERVAL = 1     # 每秒 1 张
 DEFAULT_STABLE_FRAMES = 3      # 连续 3 帧一致
 DEFAULT_STABLE_SECONDS = 15    # 结论持续 15 秒以上才真的改状态
 DEFAULT_MARGIN = 0.03          # 3% 差距
+DEFAULT_MIN_CORR = 0.65         # 最高相关性至少 0.65 才敢下结论（灯光/人影误报保护）
 
 # 裁剪默认值：实测这两张底图相关 0.51，差距足够
 DEFAULT_CROP_LEFT = 0.20

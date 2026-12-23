@@ -50,6 +50,7 @@ from .const import (
     CONF_CROP_TOP,
     CONF_HEARTBEAT,
     CONF_MARGIN,
+    CONF_MIN_CORR,
     CONF_STABLE_FRAMES,
     CONF_STABLE_SECONDS,
     CONF_STATE_OFF,
@@ -65,6 +66,7 @@ from .const import (
     DEFAULT_CROP_TOP,
     DEFAULT_HEARTBEAT,
     DEFAULT_MARGIN,
+    DEFAULT_MIN_CORR,
     DEFAULT_STABLE_FRAMES,
     DEFAULT_STABLE_SECONDS,
     DEFAULT_STATE_OFF,
@@ -141,6 +143,7 @@ def classify(
     empty: Optional[list[float]],
     occupied: Optional[list[float]],
     margin: float,
+    min_corr: float = DEFAULT_MIN_CORR,
 ) -> tuple[Optional[bool], float, float]:
     """
     判定画面更像哪张底图。
@@ -158,6 +161,10 @@ def classify(
     corr_occupied = correlation(feature, occupied) if occupied else -1.0
 
     if empty and occupied:
+        # 两张底图都不像时（比如有人经过把门口灯照亮、大雾、镜头切红外），
+        # 即使两个分数的差值够了，也不能硬判一个有结论——否则会误报开门。
+        if max(corr_occupied, corr_empty) < min_corr:
+            return None, corr_occupied, corr_empty
         if corr_occupied - corr_empty > margin:
             return True, corr_occupied, corr_empty
         if corr_empty - corr_occupied > margin:
@@ -267,6 +274,11 @@ class ParkingCoordinator:
     @property
     def margin(self) -> float:
         return float(self._opt(CONF_MARGIN, DEFAULT_MARGIN))
+
+    @property
+    def min_corr(self) -> float:
+        """最高相关性低于此值就判分不清，保持原状态（防灯光/人影误报）。"""
+        return float(self._opt(CONF_MIN_CORR, DEFAULT_MIN_CORR))
 
     @property
     def state_on_label(self) -> str:
@@ -643,7 +655,8 @@ class ParkingCoordinator:
         feature = await self.hass.async_add_executor_job(to_feature, jpeg, crop)
 
         verdict, corr_occ, corr_empty = classify(
-            feature, self._empty_feature, self._occupied_feature, self.margin
+            feature, self._empty_feature, self._occupied_feature,
+            self.margin, self.min_corr,
         )
         self.corr_occupied = round(corr_occ, 4)
         self.corr_empty = round(corr_empty, 4)

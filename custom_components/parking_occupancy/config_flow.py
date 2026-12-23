@@ -38,6 +38,7 @@ from .const import (
     CONF_CROP_TOP,
     CONF_HEARTBEAT,
     CONF_MARGIN,
+    CONF_MIN_CORR,
     CONF_NAME,
     CONF_STABLE_FRAMES,
     CONF_STABLE_SECONDS,
@@ -52,6 +53,7 @@ from .const import (
     DEFAULT_CROP_TOP,
     DEFAULT_HEARTBEAT,
     DEFAULT_MARGIN,
+    DEFAULT_MIN_CORR,
     DEFAULT_NAME,
     DEFAULT_STABLE_FRAMES,
     DEFAULT_STABLE_SECONDS,
@@ -148,6 +150,7 @@ class ParkingOccupancyConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_STABLE_FRAMES: DEFAULT_STABLE_FRAMES,
                     CONF_STABLE_SECONDS: DEFAULT_STABLE_SECONDS,
                     CONF_MARGIN: DEFAULT_MARGIN,
+                    CONF_MIN_CORR: DEFAULT_MIN_CORR,
                     CONF_CROP_LEFT: DEFAULT_CROP_LEFT,
                     CONF_CROP_TOP: DEFAULT_CROP_TOP,
                     CONF_CROP_RIGHT: DEFAULT_CROP_RIGHT,
@@ -272,6 +275,10 @@ class ParkingOccupancyOptionsFlow(OptionsFlowWithReload):
                         CONF_MARGIN,
                         default=opts.get(CONF_MARGIN, DEFAULT_MARGIN),
                     ): _num(0.0, 0.5, 0.01),
+                    vol.Required(
+                        CONF_MIN_CORR,
+                        default=opts.get(CONF_MIN_CORR, DEFAULT_MIN_CORR),
+                    ): _num(0.0, 1.0, 0.01),
                 }
             ),
         )
