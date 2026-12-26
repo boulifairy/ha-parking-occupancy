@@ -690,13 +690,19 @@ class ParkingCoordinator:
             self._candidates = [verdict]
             self._candidate_since = now
 
-        need = 1 if self.occupied is None else self.stable_frames
+        # 高置信度立即纠正：结论和当前状态相反、且最高相关性 ≥ 0.90 时，
+        # 不需要等 3 帧 / 45 秒，直接改状态。
+        # 为什么需要：心跳间隔 600 秒，误判后要靠 3 次心跳（约 30 分钟）才能纠正，
+        # 期间状态一直停在错误值上（2026-12-26 北门 10:39 误判开门后卡住）。
+        # 0.90 的画面和底图高度一致，瞬时灯光/人影很难达到，误判不会因此回摆。
+        confident = max(corr_occ, corr_empty) >= 0.90
+        need = 1 if (self.occupied is None or confident) else self.stable_frames
         elapsed = (
             (now - self._candidate_since).total_seconds()
             if self._candidate_since is not None
             else 0.0
         )
-        need_seconds = 0.0 if self.occupied is None else self.stable_seconds
+        need_seconds = 0.0 if (self.occupied is None or confident) else self.stable_seconds
 
         if (
             len(self._candidates) >= need
